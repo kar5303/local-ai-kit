@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 主管監控台</title>
+<style>
+.viz-root{color-scheme:light;--bg:#f6f6f4;--surface:#ffffff;--surface-2:#f1f1ee;--border:#e3e3df;--border-strong:#cfcfca;
+--text:#191919;--text-2:#5c5c5c;--text-3:#8a8a8a;--accent:#257de0;
+--good:#0aac23;--good-ink:#006c10;--warn:#fbb315;--warn-ink:#8a5a00;--serious:#f18a59;--crit:#dc3c3d;--crit-ink:#a82526;--info:#a9a9a4;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--grid:#ecece8}
+@media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--bg:#121212;--surface:#191919;--surface-2:#222222;--border:#2e2e2e;--border-strong:#3d3d3d;
+--text:#efefef;--text-2:#a8a8a8;--text-3:#7d7d7d;--accent:#338ced;--good-ink:#3fd157;--warn-ink:#fbb315;--crit-ink:#f07778;--info:#5d5d5d;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--grid:#262626}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 "Microsoft JhengHei","Noto Sans TC","PingFang TC",system-ui,sans-serif}
+.wrap{max-width:1440px;margin:0 auto;padding:20px 24px 48px}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:22px;font-weight:600;margin:0}
+h2{font-size:16px;font-weight:600;margin:0 0 12px}
+.muted{color:var(--text-2)} .faint{color:var(--text-3)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-2);white-space:nowrap}
+.demo{background:var(--warn);color:#3b2600;border:none}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.kpi .label{font-size:13px;color:var(--text-2)} .kpi .val{font-size:28px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:12px;color:var(--text-3)}
+section{margin-top:24px}
+.goals{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.bar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin:8px 0}
+.bar>i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.kr{list-style:none;padding:0;margin:8px 0 0;font-size:13px}
+.kr li{display:flex;gap:6px;color:var(--text-2)} .kr li.done{color:var(--text-3);text-decoration:line-through}
+.agents{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.agent-head{display:flex;align-items:center;gap:8px;font-weight:600}
+.state{margin-left:auto;font-weight:400}
+.st-ok{color:var(--good-ink)} .st-warn{color:var(--warn-ink)} .st-crit{color:var(--crit-ink)} .st-idle{color:var(--text-3)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:center}
+.metrics b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.metrics span{font-size:12px;color:var(--text-3)}
+.now{font-size:12px;color:var(--text-2);margin-top:10px;min-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kanban{grid-template-columns:repeat(5,minmax(0,1fr));align-items:start}
+.col{background:var(--surface-2);border-radius:12px;padding:10px;min-height:120px}
+.col h3{font-size:13px;font-weight:600;margin:2px 4px 10px;display:flex;justify-content:space-between}
+.task{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+.task summary{cursor:pointer;list-style:none}
+.task summary::-webkit-details-marker{display:none}
+.task .t{font-weight:600;display:block;margin:2px 0}
+.task .meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;color:var(--text-2)}
+.task .detail{margin-top:8px;border-top:1px dashed var(--border);padding-top:8px;font-size:12px;color:var(--text-2)}
+.task .detail ul{margin:2px 0 6px;padding-left:18px;overflow-wrap:anywhere}
+.flag{color:var(--crit-ink);font-weight:600}
+.two{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--text-2);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+#trend{position:relative}
+#tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:6px 10px;font-size:12px;display:none;white-space:nowrap;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--text-2);font-size:12px;border-bottom:1px solid var(--border);padding:6px 8px}
+td{border-bottom:1px solid var(--border);padding:6px 8px;vertical-align:top}
+td.time{white-space:nowrap;color:var(--text-3);font-variant-numeric:tabular-nums}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+select{font:inherit;padding:3px 8px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);cursor:pointer}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.md{font-size:13px;max-height:520px;overflow:auto}
+.md h1,.md h2,.md h3{font-size:14px;margin:12px 0 6px}
+.md table{margin:6px 0} .md td,.md th{padding:4px 6px}
+.empty{color:var(--text-3);font-size:13px;padding:8px 4px}
+.err{background:var(--crit);color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:none}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.kanban{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <h1>AI 主管監控台</h1>
+    <span class="pill" id="week">—</span>
+    <span class="pill demo" id="demoTag" style="display:none">範例資料</span>
+    <span class="faint" id="updated" style="margin-left:auto">載入中…</span>
+  </header>
+  <div class="err" id="err"></div>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <section>
+    <h2>本週目標</h2>
+    <div class="grid goals" id="goals"></div>
+  </section>
+
+  <section>
+    <h2>專員狀態</h2>
+    <div class="grid agents" id="agents"></div>
+  </section>
+
+  <section>
+    <h2>任務看板 <span class="faint" style="font-weight:400;font-size:12px">點任務看完成標準與驗收結果</span></h2>
+    <div class="grid kanban" id="kanban"></div>
+  </section>
+
+  <section class="grid two">
+    <div class="card">
+      <h2>近 14 天執行趨勢</h2>
+      <div class="legend"><span><i style="background:var(--good)"></i>成功</span><span><i style="background:var(--crit)"></i>失敗</span><span><i style="background:var(--info)"></i>派工・開始・備註</span></div>
+      <div id="trend"><div id="tip"></div></div>
+    </div>
+    <div class="card">
+      <h2>主管報告</h2>
+      <div class="tabs" id="rtabs"></div>
+      <div class="md" id="report"><div class="empty">還沒有報告。在 OpenCode 跑 /晨會 或 /週報 就會出現在這裡。</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="toolbar"><h2 style="margin:0">執行紀錄</h2>
+      <select id="fAgent"><option value="">全部專員</option></select>
+      <select id="fStatus"><option value="">全部結果</option><option value="ok">成功</option><option value="fail">失敗</option><option value="info">其他</option></select>
+      <span class="faint" id="logCount" style="margin-left:auto"></span></div>
+    <table><thead><tr><th>時間</th><th>專員</th><th>動作</th><th>結果</th><th>任務</th><th>內容</th></tr></thead><tbody id="log"></tbody></table>
+  </section>
+</div>
+
+<script>
+const SLOTS=['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+const EVENT={assign:'派工',start:'開始',finish:'交件',fail:'失敗',check:'驗收',note:'備註',update:'更新',goal:'目標'};
+const RES={ok:['✓','成功','st-ok'],fail:['✕','失敗','st-crit'],info:['•','其他','st-idle']};
+let S=null, reportIdx=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=s=>s?new Date(s):null;
+function rel(d){if(!d)return'—';const m=(Date.now()-d)/60000;if(m<1)return'剛剛';if(m<60)return Math.floor(m)+' 分鐘前';if(m<1440)return Math.floor(m/60)+' 小時前';return Math.floor(m/1440)+' 天前';}
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function agentMap(){const m={};(S.agents||[]).forEach((a,i)=>m[a.key]={...a,color:`var(${SLOTS[i%8]})`});return m;}
+function agentTag(k){const a=agentMap()[k];return `<span style="display:inline-flex;align-items:center;gap:5px"><span class="dot" style="background:${a?a.color:'var(--info)'}"></span>${esc(a?a.name:k)}</span>`;}
+
+function goalProgress(g){
+  const linked=S.tasks.filter(t=>t.goal===g.id&&t.status!=='取消');
+  const done=linked.filter(t=>t.status==='完成').length;
+  const krs=g.key_results||[];const kd=krs.filter(k=>k.done).length;
+  const parts=[];if(linked.length)parts.push(done/linked.length);if(krs.length)parts.push(kd/krs.length);
+  let pct=parts.length?Math.round(100*parts.reduce((a,b)=>a+b,0)/parts.length):0;if(g.status==='完成')pct=100;
+  return {pct,done,n:linked.length,kd,kn:krs.length,linked};
+}
+function lastLogByTask(){const m={};S.runs.forEach(r=>{if(r.task)m[r.task]=r.time});return m;}
+function isStale(t,last){if(t.status!=='進行中')return false;const ts=T(last[t.id]||t.started||t.updated);return ts&&(Date.now()-ts)>S.config.stale_hours*3600e3;}
+
+function renderKPIs(){
+  const wk=S.goals.filter(g=>g.week===S.week);
+  const gp=wk.map(goalProgress);const avg=gp.length?Math.round(gp.reduce((a,b)=>a+b.pct,0)/gp.length):null;
+  const last=lastLogByTask();
+  const by=s=>S.tasks.filter(t=>t.status===s).length;
+  const stale=S.tasks.filter(t=>isStale(t,last)).length;
+  const attention=by('退回')+by('卡住')+stale;
+  const today=ymd(new Date());
+  const todayRuns=S.runs.filter(r=>r.time.slice(0,10)===today&&['start','finish','fail','check'].includes(r.event)).length;
+  const wkAgo=Date.now()-7*86400e3;
+  const checks=S.runs.filter(r=>r.event==='check'&&T(r.time)>=wkAgo);
+  const pass=checks.length?Math.round(100*checks.filter(r=>r.status==='ok').length/checks.length):null;
+  const k=[
+    ['本週目標進度',avg===null?'—':avg+'%',wk.length?`${gp.filter(g=>g.pct===100).length}/${wk.length} 個目標完成`:'尚未設定，跑 /週目標'],
+    ['進行中',by('進行中'),stale?`其中 ${stale} 個可能卡住`:'全部有在更新'],
+    ['待驗收',by('待驗收'),'交件後等檢查'],
+    ['需要你處理',attention,attention?`退回 ${by('退回')}・卡住 ${by('卡住')}・久未更新 ${stale}`:'目前沒有'],
+    ['今日執行',todayRuns,'開始・交件・驗收次數'],
+    ['近 7 天驗收通過率',pass===null?'—':pass+'%',`共驗收 ${checks.length} 次`],
+  ];
+  $('kpis').innerHTML=k.map((x,i)=>`<div class="card kpi"><div class="label">${x[0]}</div><div class="val ${i===3&&attention?'st-crit':''}">${i===3&&attention?'⚠ ':''}${x[1]}</div><div class="sub">${esc(x[2])}</div></div>`).join('');
+}
+
+function renderGoals(){
+  const wk=S.goals.filter(g=>g.week===S.week);
+  if(!wk.length){$('goals').innerHTML=`<div class="empty">${esc(S.week)} 還沒有每週目標。在 OpenCode 輸入 /週目標 加上你這週想完成的事，主管會幫你整理成目標與任務。</div>`;return;}
+  $('goals').innerHTML=wk.map(g=>{const p=goalProgress(g);
+    const counts={};p.linked.forEach(t=>counts[t.status]=(counts[t.status]||0)+1);
+    return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><span class="faint">${esc(g.id)}</span><span class="pill">${esc(g.status)}</span><b style="margin-left:auto;font-size:18px">${p.pct}%</b></div>
+    <div style="font-weight:600;margin-top:4px">${esc(g.title)}</div>${g.why?`<div class="muted" style="font-size:12px">${esc(g.why)}</div>`:''}
+    <div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.pct}%"></i></div>
+    <div class="faint" style="font-size:12px">任務 ${p.done}/${p.n} 完成・關鍵結果 ${p.kd}/${p.kn}${Object.keys(counts).length?'・'+Object.entries(counts).map(([s,c])=>s+' '+c).join('、'):''}</div>
+    <ul class="kr">${(g.key_results||[]).map(k=>`<li class="${k.done?'done':''}">${k.done?'☑':'☐'} ${esc(k.text)}</li>`).join('')}</ul></div>`}).join('');
+}
+
+function renderAgents(){
+  const am=agentMap();const last=lastLogByTask();const wkAgo=Date.now()-7*86400e3;
+  $('agents').innerHTML=S.agents.map(a=>{
+    const runs=S.runs.filter(r=>r.agent===a.key);const recent=runs.filter(r=>T(r.time)>=wkAgo);
+    const okN=recent.filter(r=>r.status==='ok').length, failN=recent.filter(r=>r.status==='fail').length;
+    const rate=okN+failN?Math.round(100*okN/(okN+failN))+'%':'—';
+    const mine=S.tasks.filter(t=>t.agent===a.key);
+    const active=mine.filter(t=>t.status==='進行中');const stuck=mine.filter(t=>t.status==='卡住'||t.status==='退回');
+    const stale=active.filter(t=>isStale(t,last));
+    const lastRun=runs[runs.length-1];
+    let st=['○','閒置','st-idle'];
+    if(stuck.length||(lastRun&&lastRun.status==='fail'))st=['✕','需要處理','st-crit'];
+    else if(stale.length)st=['⚠','久未更新','st-warn'];
+    else if(active.length)st=['●','工作中','st-ok'];
+    const cur=active[0]||mine.find(t=>t.status==='待驗收');
+    return `<div class="card"><div class="agent-head"><span class="dot" style="background:${am[a.key].color}"></span>${esc(a.name)}<span class="state ${st[2]}">${st[0]} ${st[1]}</span></div>
+      <div class="faint" style="font-size:12px">${esc(a.role||'')}</div>
+      <div class="metrics"><div><b>${recent.length}</b><span>7 天紀錄</span></div><div><b>${rate}</b><span>成功率</span></div><div><b>${mine.filter(t=>!['完成','取消'].includes(t.status)).length}</b><span>手上任務</span></div></div>
+      <div class="now">${cur?`${esc(cur.id)} ${esc(cur.title)}`:'目前沒有任務'}</div>
+      <div class="faint" style="font-size:12px">最後活動：${lastRun?rel(T(lastRun.time))+'・'+esc(EVENT[lastRun.event]||lastRun.event):'—'}</div></div>`}).join('');
+}
+
+function renderKanban(){
+  const last=lastLogByTask();const wkStart=(()=>{const d=new Date();const day=(d.getDay()+6)%7;d.setHours(0,0,0,0);d.setDate(d.getDate()-day);return d;})();
+  const cols=[['待辦',t=>t.status==='待辦'],['進行中',t=>t.status==='進行中'],['待驗收',t=>t.status==='待驗收'],['退回・卡住',t=>t.status==='退回'||t.status==='卡住'],['本週完成',t=>t.status==='完成'&&T(t.finished||t.updated)>=wkStart]];
+  const pr={高:0,中:1,低:2};const today=ymd(new Date());
+  $('kanban').innerHTML=cols.map(([name,f])=>{const list=S.tasks.filter(f).sort((a,b)=>(pr[a.priority]-pr[b.priority])||(a.due||'9').localeCompare(b.due||'9'));
+    return `<div class="col"><h3><span>${name}</span><span class="faint">${list.length}</span></h3>${list.length?list.map(t=>{
+      const runs=S.runs.filter(r=>r.task===t.id).slice(-6).reverse();const lc=t.last_check;
+      const overdue=t.due&&t.due<today&&t.status!=='完成';
+      return `<details class="task"><summary><span class="faint">${esc(t.id)}</span>${t.status==='卡住'?' <span class="flag">✕ 卡住</span>':''}${t.status==='退回'?' <span class="flag">↩ 退回</span>':''}${isStale(t,last)?' <span class="flag">⚠ 久未更新</span>':''}
+        <span class="t">${esc(t.title)}</span>
+        <span class="meta">${agentTag(t.agent)}<span>優先 ${esc(t.priority)}</span>${t.due?`<span class="${overdue?'flag':''}">期限 ${esc(t.due)}</span>`:''}${t.goal?`<span>${esc(t.goal)}</span>`:''}${t.attempts?`<span>驗收 ${t.attempts} 次</span>`:''}</span></summary>
+        <div class="detail">${t.detail?`<div>${esc(t.detail)}</div>`:''}
+          <div><b>完成標準</b></div><ul>${(t.acceptance||[]).map(a=>`<li>${esc(a)}</li>`).join('')||'<li>（未設定）</li>'}</ul>
+          <div><b>自動檢查</b>${lc?` <span class="faint">${rel(T(lc.time))}</span>`:''}</div><ul>${(t.checks||[]).map(c=>{const r=lc&&lc.results.find(x=>x.check===c);return `<li>${r?(r.ok?'<span class="st-ok">✓</span> ':'<span class="st-crit">✕</span> '):''}${esc(c)}${r?`<br><span class="faint">${esc(r.detail)}</span>`:''}</li>`}).join('')||'<li>（未設定，無法自動驗收）</li>'}</ul>
+          ${(t.outputs||[]).length?`<div><b>產出</b></div><ul>${t.outputs.map(o=>`<li>${esc(o)}</li>`).join('')}</ul>`:''}
+          ${runs.length?`<div><b>最近紀錄</b></div><ul>${runs.map(r=>`<li>${esc(r.time.slice(5,16).replace('T',' '))} ${esc(EVENT[r.event]||r.event)}：${esc(r.summary||'')}</li>`).join('')}</ul>`:''}
+        </div></details>`}).join(''):'<div class="empty">—</div>'}</div>`}).join('');
+}
+
+function renderTrend(){
+  const days=[];for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(ymd(d));}
+  const data=days.map(d=>{const rs=S.runs.filter(r=>r.time.slice(0,10)===d);return {d,ok:rs.filter(r=>r.status==='ok').length,fail:rs.filter(r=>r.status==='fail').length,info:rs.filter(r=>r.status!=='ok'&&r.status!=='fail').length};});
+  const max=Math.max(4,...data.map(x=>x.ok+x.fail+x.info));const step=Math.ceil(max/4);const top=step*4;
+  const W=720,H=240,L=34,R=8,TP=10,B=26,pw=W-L-R,ph=H-TP-B,bw=pw/14;
+  const y=v=>TP+ph-(v/top)*ph;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="近 14 天每日執行紀錄數，依成功、失敗、其他分段">`;
+  for(let i=0;i<=4;i++){const v=step*i;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--text-3)">${v}</text>`;}
+  data.forEach((x,i)=>{const bx=L+i*bw+bw*0.2,w=bw*0.6;let acc=0;
+    const segs=[['ok','var(--good)'],['fail','var(--crit)'],['info','var(--info)']].filter(([k])=>x[k]>0);
+    segs.forEach(([k,c],j)=>{const y0=y(acc),y1=y(acc+x[k]);const h=Math.max(0,y0-y1-(j<segs.length-1?2:0));
+      const isTop=j===segs.length-1;
+      s+=isTop?`<path d="M${bx},${y0} V${y1+4} Q${bx},${y1} ${bx+4},${y1} H${bx+w-4} Q${bx+w},${y1} ${bx+w},${y1+4} V${y0} Z" fill="${c}"/>`:`<rect x="${bx}" y="${y1+2}" width="${w}" height="${h}" fill="${c}"/>`;
+      acc+=x[k];});
+    s+=`<text x="${bx+w/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--text-3)">${x.d.slice(5).replace('-','/')}</text>`;
+    s+=`<rect class="hit" data-i="${i}" x="${L+i*bw}" y="${TP}" width="${bw}" height="${ph}" fill="transparent"/>`;});
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border-strong)"/></svg>`;
+  const tip=$('tip');$('trend').innerHTML=s;$('trend').appendChild(tip);
+  $('trend').querySelectorAll('.hit').forEach(el=>{el.onmousemove=e=>{const x=data[+el.dataset.i];const box=$('trend').getBoundingClientRect();
+    tip.innerHTML=`<b>${x.d}</b><br>成功 ${x.ok}・失敗 ${x.fail}・其他 ${x.info}`;tip.style.display='block';
+    tip.style.left=Math.min(e.clientX-box.left+12,box.width-150)+'px';tip.style.top=(e.clientY-box.top-10)+'px';};
+    el.onmouseleave=()=>tip.style.display='none';});
+}
+
+function md(src){
+  const lines=esc(src).split(/\r?\n/);let out='',inList=false,inTable=false;
+  const inline=t=>t.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>');
+  const close=()=>{if(inList){out+='</ul>';inList=false}if(inTable){out+='</table>';inTable=false}};
+  for(const l of lines){
+    if(/^\s*\|/.test(l)){if(/^\s*\|[\s:|-]+\|\s*$/.test(l))continue;const cells=l.trim().replace(/^\||\|$/g,'').split('|');
+      if(!inTable){close();out+='<table>';inTable=true;out+='<tr>'+cells.map(c=>`<th>${inline(c.trim())}</th>`).join('')+'</tr>';}else out+='<tr>'+cells.map(c=>`<td>${inline(c.trim())}</td>`).join('')+'</tr>';continue;}
+    if(/^#{1,3} /.test(l)){close();out+=`<h3>${inline(l.replace(/^#+ /,''))}</h3>`;continue;}
+    if(/^\s*([-*]|\d+\.) /.test(l)){if(inTable)close();if(!inList){out+='<ul>';inList=true}out+=`<li>${inline(l.replace(/^\s*([-*]|\d+\.) /,''))}</li>`;continue;}
+    close();if(l.trim())out+=`<p>${inline(l)}</p>`;}
+  close();return out;
+}
+function renderReports(){
+  const rs=(S.reports||[]).filter(r=>r.content);
+  if(!rs.length){$('rtabs').innerHTML='';return;}
+  if(reportIdx>=rs.length)reportIdx=0;
+  $('rtabs').innerHTML=rs.map((r,i)=>`<button class="${i===reportIdx?'on':''}" data-i="${i}">${esc(r.name.replace(/\.md$/,''))}</button>`).join('');
+  $('rtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{reportIdx=+b.dataset.i;renderReports();});
+  $('report').innerHTML=md(rs[reportIdx].content);
+}
+
+function renderLog(){
+  const fa=$('fAgent'),cur=fa.value;
+  fa.innerHTML='<option value="">全部專員</option>'+S.agents.map(a=>`<option value="${esc(a.key)}">${esc(a.name)}</option>`).join('');fa.value=cur;
+  const fs=$('fStatus').value;
+  let rs=S.runs.slice().reverse();if(fa.value)rs=rs.filter(r=>r.agent===fa.value);if(fs)rs=rs.filter(r=>(r.status||'info')===fs);
+  $('logCount').textContent=`共 ${rs.length} 筆，顯示最新 50 筆`;
+  $('log').innerHTML=rs.slice(0,50).map(r=>{const x=RES[r.status]||RES.info;
+    return `<tr><td class="time">${esc(r.time.slice(5,16).replace('T',' '))}</td><td>${agentTag(r.agent)}</td><td>${esc(EVENT[r.event]||r.event)}</td><td class="${x[2]}" style="white-space:nowrap">${x[0]} ${x[1]}</td><td>${esc(r.task||r.goal||'')}</td><td>${esc(r.summary||'')}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">還沒有紀錄</td></tr>';
+}
+$('fAgent').onchange=renderLog;$('fStatus').onchange=renderLog;
+
+async function load(){
+  try{const r=await fetch('/api/state',{cache:'no-store'});const j=await r.json();
+    if(j.error)throw new Error(j.error);S=j;$('err').style.display='none';
+    $('week').textContent=S.week;$('demoTag').style.display=S.demo?'':'none';
+    renderKPIs();renderGoals();renderAgents();renderKanban();renderTrend();renderReports();renderLog();
+    $('updated').textContent='更新於 '+S.generated.replace('T',' ')+'・每 10 秒自動更新';
+  }catch(e){$('err').textContent='讀取失敗：'+e.message+'（確認 serve.py 視窗還開著）';$('err').style.display='block';}
+}
+load();setInterval(load,10000);
+</script>
+</body>
+</html>

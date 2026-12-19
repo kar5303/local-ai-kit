@@ -1,0 +1,12 @@
+# 公司資料只留在公司電腦，不上傳 GitHub（這個 repo 是公開的）
+board/*.json
+board/.lock
+board/*.tmp
+logs/runs.jsonl
+logs/reports/*.md
+outputs/*
+!outputs/.gitkeep
+knowledge/*.md
+!knowledge/README.md
+knowledge/templates/
+__pycache__/

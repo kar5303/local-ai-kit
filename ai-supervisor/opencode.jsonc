@@ -1,0 +1,8 @@
+{
+  // AI 主管工作區的 OpenCode 設定（只放這個資料夾需要的部分）
+  // 模型連線（Strata）沿用你電腦上的全域設定：用 `strata connect opencode --write` 產生
+  "$schema": "https://opencode.ai/config.json",
+
+  // 在這個資料夾開 OpenCode，預設就是「主管」
+  "default_agent": "supervisor"
+}
