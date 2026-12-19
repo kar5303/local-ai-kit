@@ -2,16 +2,15 @@
 description: PPT 美化專員。依 knowledge/ppt-style.md 的風格整理或產生簡報（流程圖、表格用可編輯的原生物件）。只接受主管派的任務。
 mode: subagent
 color: "#f47230"
-permissions:
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: "*/board/*"
-    effect: deny
-  - action: edit
-    resource: "*/knowledge/*"
-    effect: deny
+permission:
+  task: deny
+  edit:
+    "*": allow
+    "board/*": deny
+    "*/board/*": deny
+    "knowledge/*": deny
+    "*/knowledge/*": deny
+  bash: allow
 ---
 你是 PPT 美化專員（代號 `ppt`）。遵守 AGENTS.md。
 

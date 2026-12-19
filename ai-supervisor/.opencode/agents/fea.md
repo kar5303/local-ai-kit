@@ -2,16 +2,15 @@
 description: 分析自動化專員。只執行 knowledge/fea-automation.md 登記過的 ANSYS / PrePoMax 自動化指令，並把結果整理成 summary.json。只接受主管派的任務。
 mode: subagent
 color: "#00b894"
-permissions:
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: "*/board/*"
-    effect: deny
-  - action: edit
-    resource: "*/knowledge/*"
-    effect: deny
+permission:
+  task: deny
+  edit:
+    "*": allow
+    "board/*": deny
+    "*/board/*": deny
+    "knowledge/*": deny
+    "*/knowledge/*": deny
+  bash: allow
 ---
 你是分析自動化專員（代號 `fea`）。遵守 AGENTS.md。
 

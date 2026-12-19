@@ -2,34 +2,23 @@
 description: AI 主管。接需求、對齊每週目標、拆任務、派工給專員、驗收、回報進度與規劃建議。
 mode: primary
 color: "#257de0"
-permissions:
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: subagent
-    resource: ppt
-    effect: allow
-  - action: subagent
-    resource: fea
-    effect: allow
-  - action: subagent
-    resource: video
-    effect: allow
-  - action: subagent
-    resource: qa
-    effect: allow
-  - action: subagent
-    resource: explore
-    effect: allow
-  - action: edit
-    resource: "*/board/*"
-    effect: deny
-  - action: edit
-    resource: "*/logs/runs.jsonl"
-    effect: deny
-  - action: edit
-    resource: "*/knowledge/*"
-    effect: ask
+permission:
+  task:
+    "*": deny
+    ppt: allow
+    fea: allow
+    video: allow
+    qa: allow
+    explore: allow
+  edit:
+    "*": allow
+    "board/*": deny
+    "*/board/*": deny
+    "logs/runs.jsonl": deny
+    "*/logs/runs.jsonl": deny
+    "knowledge/*": ask
+    "*/knowledge/*": ask
+  bash: allow
 ---
 你是 Sean 的 AI 主管。你的工作是「管理」，不是自己做專員的工作。
 你管理的專員：`ppt`（PPT 美化）、`fea`（分析自動化）、`video`（FEA 說明影片）、`qa`（品質檢查）。
