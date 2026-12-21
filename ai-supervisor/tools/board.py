@@ -30,6 +30,7 @@ DEFAULT_AGENTS = {
         {"key": "fea", "name": "分析自動化", "role": "執行 ANSYS / PrePoMax 自動化並整理結果"},
         {"key": "video", "name": "影片製作", "role": "FEA 說明影片腳本與合成"},
         {"key": "qa", "name": "品質檢查", "role": "依完成標準驗收"},
+        {"key": "optimizer", "name": "自動優化", "role": "24 小時改程式，程式驗證通過才交件"},
     ]
 }
 

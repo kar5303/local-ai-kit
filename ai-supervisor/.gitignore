@@ -10,3 +10,10 @@ knowledge/*.md
 !knowledge/README.md
 knowledge/templates/
 __pycache__/
+# 自動優化工程師：你的專案設定、執行狀態、工作副本、紀錄都只留在公司電腦
+optimizer/config.json
+optimizer/projects/
+optimizer/state/
+optimizer/work/
+optimizer/PAUSE
+logs/optimizer/

@@ -1,0 +1,27 @@
+{
+  "name": "demo",
+  "說明": "示範專案設定。repo 會由 optimizer.py demo 自動填入。",
+  "repo": "",
+  "base_branch": "main",
+  "notes": "這是一個統計小工具。src/stats_tool.py 的寫法故意很慢，可以優化，但函式的輸入輸出行為不能改。",
+  "context_files": ["README.md", "src/stats_tool.py"],
+  "allowed_paths": ["src/"],
+  "protected_paths": ["tests/", "bench.py", "count_tests.py"],
+  "max_changed_files": 3,
+  "max_changed_lines": 120,
+  "gates": [
+    {"name": "單元測試", "type": "pass", "run": "python -m unittest discover -s tests -t . -q"},
+    {"name": "測試數量", "type": "metric", "run": "python count_tests.py", "measure": "last_number",
+     "better": "higher", "rule": "not_worse"},
+    {"name": "執行時間(秒)", "type": "metric", "run": "python bench.py", "measure": "regex:TIME=([0-9.]+)",
+     "better": "lower", "rule": "not_worse", "tolerance_pct": 25, "repeat": 3}
+  ],
+  "missions": [
+    {"id": "speed", "title": "讓 stats_tool 跑得更快", "priority": "低",
+     "prompt": "找出 src/stats_tool.py 裡最慢的一個函式，改成更快的寫法（例如用 set / dict、內建函式、避免重複計算）。輸入輸出行為必須完全一樣。",
+     "goal_gate": "執行時間(秒)", "min_improve_pct": 10},
+    {"id": "tests", "title": "補邊界情況的測試", "priority": "低",
+     "prompt": "在 tests/ 補 1～3 個目前沒測到的邊界情況（例：空清單、負數、k=0）。只能新增測試，不能改 src/。",
+     "allow": ["tests/"], "protect": ["src/"], "goal_gate": "測試數量", "min_improve_pct": 0}
+  ]
+}

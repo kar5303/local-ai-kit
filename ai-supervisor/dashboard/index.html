@@ -71,7 +71,15 @@ select{font:inherit;padding:3px 8px;border-radius:6px;border:1px solid var(--bor
 .md table{margin:6px 0} .md td,.md th{padding:4px 6px}
 .empty{color:var(--text-3);font-size:13px;padding:8px 4px}
 .err{background:var(--crit);color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:none}
-@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.kanban{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+.opt-top{grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr))}
+.opt-proj{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));margin-top:16px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 8px;border-radius:6px;background:var(--surface-2);margin:2px 4px 2px 0;white-space:nowrap}
+.chip .m{font-weight:600}
+.big{font-size:20px;font-weight:600;display:flex;align-items:center;gap:8px}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:var(--surface-2);padding:0 4px;border-radius:4px}
+.meter{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.meter>i{display:block;height:100%;background:var(--accent);border-radius:3px}
+@media (max-width:1100px){.opt-top{grid-template-columns:repeat(2,1fr)}.kpis{grid-template-columns:repeat(3,1fr)}.kanban{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
 </style>
 </head>
 <body class="viz-root">
@@ -94,6 +102,16 @@ select{font:inherit;padding:3px 8px;border-radius:6px;border:1px solid var(--bor
   <section>
     <h2>專員狀態</h2>
     <div class="grid agents" id="agents"></div>
+  </section>
+
+  <section id="optSection" style="display:none">
+    <h2>自動優化工程師 <span class="faint" style="font-weight:400;font-size:12px">24 小時循環・改得好不好由程式驗收，不是 AI 自己說</span></h2>
+    <div class="grid opt-top" id="optTop"></div>
+    <div class="card" style="margin-top:16px">
+      <h2>自動優化任務 <span class="faint" style="font-weight:400;font-size:12px">✓ ✕ 是程式實際跑出來的結果；數字是「改之前 → 改之後」</span></h2>
+      <table><thead><tr><th>任務</th><th>專案</th><th>狀態</th><th>驗證關卡（最近一次）</th><th>下一步</th></tr></thead><tbody id="optTable"></tbody></table>
+    </div>
+    <div class="grid opt-proj" id="optProjects"></div>
   </section>
 
   <section>
@@ -217,7 +235,7 @@ function renderKanban(){
         <span class="meta">${agentTag(t.agent)}<span>優先 ${esc(t.priority)}</span>${t.due?`<span class="${overdue?'flag':''}">期限 ${esc(t.due)}</span>`:''}${t.goal?`<span>${esc(t.goal)}</span>`:''}${t.attempts?`<span>驗收 ${t.attempts} 次</span>`:''}</span></summary>
         <div class="detail">${t.detail?`<div>${esc(t.detail)}</div>`:''}
           <div><b>完成標準</b></div><ul>${(t.acceptance||[]).map(a=>`<li>${esc(a)}</li>`).join('')||'<li>（未設定）</li>'}</ul>
-          <div><b>自動檢查</b>${lc?` <span class="faint">${rel(T(lc.time))}</span>`:''}</div><ul>${(t.checks||[]).map(c=>{const r=lc&&lc.results.find(x=>x.check===c);return `<li>${r?(r.ok?'<span class="st-ok">✓</span> ':'<span class="st-crit">✕</span> '):''}${esc(c)}${r?`<br><span class="faint">${esc(r.detail)}</span>`:''}</li>`}).join('')||'<li>（未設定，無法自動驗收）</li>'}</ul>
+          <div><b>自動檢查</b>${lc?` <span class="faint">${rel(T(lc.time))}</span>`:''}</div><ul>${(t.checks||[]).map(c=>{const r=lc&&lc.results.find(x=>x.check===c);return `<li>${r?(r.skipped?'<span class="st-idle">－</span> ':r.ok?'<span class="st-ok">✓</span> ':'<span class="st-crit">✕</span> '):''}${esc(c.replace(/^gate\|/,'關卡：'))}${r?`<br><span class="faint">${esc(r.detail)}</span>`:''}</li>`}).join('')||'<li>（未設定，無法自動驗收）</li>'}</ul>
           ${(t.outputs||[]).length?`<div><b>產出</b></div><ul>${t.outputs.map(o=>`<li>${esc(o)}</li>`).join('')}</ul>`:''}
           ${runs.length?`<div><b>最近紀錄</b></div><ul>${runs.map(r=>`<li>${esc(r.time.slice(5,16).replace('T',' '))} ${esc(EVENT[r.event]||r.event)}：${esc(r.summary||'')}</li>`).join('')}</ul>`:''}
         </div></details>`}).join(''):'<div class="empty">—</div>'}</div>`}).join('');
@@ -279,11 +297,70 @@ function renderLog(){
 }
 $('fAgent').onchange=renderLog;$('fStatus').onchange=renderLog;
 
+
+const OPT_BUSY=['準備工作副本','量測原始程式','AI 修改中','驗證中'];
+const ms=s=>{const d=T(s);return d?d.getTime():0};
+const hm=s=>s?String(s).slice(11,16):'';
+function optPhase(o){
+  const hb=o.heartbeat||{};
+  if(!hb.time)return['○','尚未啟動','st-idle','雙擊 optimizer\\START_OPTIMIZER.bat 開始'];
+  if(hb.phase==='已停止')return['○','已停止','st-idle',`${rel(T(hb.time))}停止・雙擊 START_OPTIMIZER.bat 重新開始`];
+  const limit=Math.max(ms(hb.busy_until),ms(hb.next_check),ms(hb.time)+3*60e3)+10*60e3;
+  if(!S.demo&&Date.now()>limit)return['✕','沒有回應','st-crit',`最後心跳 ${rel(T(hb.time))}：視窗可能被關掉或電腦睡眠`];
+  if(OPT_BUSY.includes(hb.phase))return['●',hb.phase,'st-ok',`${hb.task||''} ${hb.title||''}`+(hb.busy_until?`・最晚 ${hm(hb.busy_until)} 結束`:'')];
+  if(hb.phase.startsWith('AI 無法執行'))return['✕',hb.phase,'st-crit',hb.hint||''];
+  if(hb.phase==='暫停中'||hb.phase==='今日已達上限')return['⏸',hb.phase,'st-warn',hb.phase==='暫停中'?'刪除 optimizer\\PAUSE 或雙擊 PAUSE_OPTIMIZER.bat 恢復':'明天自動繼續'];
+  return['○',hb.phase,'st-idle',hb.next_check?`下次檢查 ${hm(hb.next_check)}`:''];
+}
+function optNext(t){
+  const o=t.optimizer||{},n=(t.notes||[]).slice(-1)[0];
+  return {待驗收:`等你看過再合併<br><code>${esc(o.branch||'')}</code><br><code>optimizer.py accept ${esc(t.id)} --merge</code>`,
+    退回:`下一輪自動帶著失敗原因重做（已試 ${t.attempts||0}/${(S.optimizer.config||{}).max_attempts||3} 次）`,
+    卡住:`<span class="flag">需要你處理</span>${n?`<br><span class="faint">${esc(n.text)}</span>`:''}`,
+    進行中:'AI 處理中',待辦:'排隊中',完成:'已合併／接受',取消:'不採用'}[t.status]||'';
+}
+function renderOptimizer(){
+  const o=S.optimizer;
+  if(!o||(!o.installed&&!S.demo)){$('optSection').style.display='none';return;}
+  $('optSection').style.display='';
+  const c=o.config||{};const ph=optPhase(o);
+  const today=ymd(new Date());const wkAgo=Date.now()-7*86400e3;
+  const mine=S.runs.filter(r=>r.agent==='optimizer');
+  const todayN=mine.filter(r=>r.event==='start'&&r.time.slice(0,10)===today).length;
+  const checks=mine.filter(r=>r.event==='check'&&T(r.time)>=wkAgo);
+  const okN=checks.filter(r=>r.status==='ok').length;
+  const tasks=S.tasks.filter(t=>t.agent==='optimizer');
+  const wait=tasks.filter(t=>t.status==='待驗收').length,stuck=tasks.filter(t=>t.status==='卡住').length;
+  const maxN=c.max_runs_per_day||40;
+  $('optTop').innerHTML=`<div class="card"><div class="label muted" style="font-size:13px">循環狀態</div>
+    <div class="big ${ph[2]}">${ph[0]} ${esc(ph[1])}</div><div class="muted" style="font-size:13px;min-height:20px">${esc(ph[3])}</div>
+    <div class="faint" style="font-size:12px;margin-top:6px">執行時段 ${esc(c.active_hours||'—')}${c.weekend_all_day?'＋週末全天':''}・AI 每次最多 ${c.agent_timeout_minutes||60} 分鐘・${o.paused?'<span class="st-warn">暫停檔存在</span>':'未暫停'}</div></div>`+
+    [['今日 AI 執行',`${todayN}<span class="faint" style="font-size:14px"> / ${maxN}</span>`,`<div class="meter"><i style="width:${Math.min(100,100*todayN/maxN)}%"></i></div>`],
+     ['近 7 天驗證通過率',checks.length?Math.round(100*okN/checks.length)+'%':'—',`通過 ${okN}・沒通過 ${checks.length-okN}`],
+     ['等你合併',wait,wait?'看 branch 後用 accept --merge':'目前沒有'],
+     ['卡住',stuck,stuck?'失敗 3 次或原始程式有問題':'目前沒有']]
+    .map((x,i)=>`<div class="card kpi"><div class="label">${x[0]}</div><div class="val ${i===3&&stuck?'st-crit':i===2&&wait?'st-ok':''}">${x[1]}</div><div class="sub">${x[2]}</div></div>`).join('');
+  const rows=tasks.slice().sort((a,b)=>(b.updated||'').localeCompare(a.updated||'')).slice(0,12);
+  $('optTable').innerHTML=rows.map(t=>{const op=t.optimizer||{};const lc=t.last_check;
+    const chips=lc?lc.results.map(r=>{const name=r.check.replace(/^gate\|/,'');const metric=r.before!==undefined&&typeof r.before==='number';
+      return `<span class="chip" title="${esc(r.detail)}"><b class="${r.skipped?'st-idle':r.ok?'st-ok':'st-crit'}">${r.skipped?'－':r.ok?'✓':'✕'}</b>${esc(name)}${metric?` <span class="m">${esc(r.detail.split('，')[0])}</span>`:''}</span>`}).join(''):'<span class="faint">還沒驗證</span>';
+    const st={待驗收:'st-ok',卡住:'st-crit',退回:'st-warn',進行中:'st-ok'}[t.status]||'st-idle';
+    return `<tr><td><span class="faint">${esc(t.id)}</span><br>${esc(t.title)}</td><td>${esc(op.project||'')}${op.mission?`<br><span class="faint">常駐：${esc(op.mission)}</span>`:''}</td>
+      <td class="${st}" style="white-space:nowrap">${esc(t.status)}<br><span class="faint">第 ${t.attempts||0} 次</span></td><td>${chips}</td><td style="font-size:12px">${optNext(t)}</td></tr>`}).join('')||
+    '<tr><td colspan="5" class="empty">還沒有自動優化任務。循環啟動後會從專案設定的常駐任務自動產生，或在 OpenCode 輸入 /優化。</td></tr>';
+  $('optProjects').innerHTML=(o.projects||[]).map(p=>{if(p.error)return `<div class="card"><b>${esc(p.name)}</b><div class="st-crit">${esc(p.error)}</div></div>`;
+    const b=p.baseline||{};const v=b.values||{};
+    return `<div class="card"><div style="display:flex;gap:8px;align-items:baseline;min-width:0"><b style="white-space:nowrap">專案 ${esc(p.name)}</b><span class="faint" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="${esc(p.repo)}">${esc(p.repo)}</span></div>
+      <div class="faint" style="font-size:12px">${esc(p.base_branch)}${b.base?' @ '+esc(b.base):''}・原始數值量於 ${b.time?esc(b.time.replace('T',' ').slice(5,16)):'—（先跑 baseline）'}</div>
+      <table style="margin-top:6px"><tr><th>驗證關卡</th><th>種類</th><th>原始程式</th></tr>${p.gates.map(g=>{const x=v[g.name];
+        return `<tr><td>${esc(g.name)}</td><td class="faint">${g.type==='pass'?'必須通過':(g.better==='higher'?'越大越好':'越小越好')}</td><td>${!x?'—':g.type==='pass'?(x.ok?'<span class="st-ok">✓ 通過</span>':'<span class="st-crit">✕ 沒通過</span>'):esc(x.value===null?'量不到':+x.value.toFixed(4))}</td></tr>`}).join('')}</table>
+      <div style="margin-top:6px;font-size:12px" class="muted">常駐任務：${p.missions.map(m=>esc(m.title)).join('、')||'（沒有）'}</div></div>`}).join('');
+}
 async function load(){
   try{const r=await fetch('/api/state',{cache:'no-store'});const j=await r.json();
     if(j.error)throw new Error(j.error);S=j;$('err').style.display='none';
     $('week').textContent=S.week;$('demoTag').style.display=S.demo?'':'none';
-    renderKPIs();renderGoals();renderAgents();renderKanban();renderTrend();renderReports();renderLog();
+    renderKPIs();renderGoals();renderAgents();renderOptimizer();renderKanban();renderTrend();renderReports();renderLog();
     $('updated').textContent='更新於 '+S.generated.replace('T',' ')+'・每 10 秒自動更新';
   }catch(e){$('err').textContent='讀取失敗：'+e.message+'（確認 serve.py 視窗還開著）';$('err').style.display='block';}
 }

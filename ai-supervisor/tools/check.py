@@ -34,6 +34,7 @@ TYPES = {
     "count": ("count|萬用字元路徑|最少數量", "符合的檔案數 ≥ 最少數量，例：count|outputs/video/frames/*.png|30"),
     "video": ("video|路徑", "影片檔存在且不是空的；有 ffprobe 的話再確認長度 > 0 秒"),
     "cmd": ("cmd|指令", "執行指令，回傳碼 0 才算通過（例：你公司自動化腳本的自我檢查）"),
+    "gate": ("gate|關卡名稱", "自動優化任務專用：由 optimizer/optimizer.py 驗收（跟改之前比較），這裡不能單獨檢查"),
 }
 
 
@@ -103,6 +104,9 @@ def run_check(spec, task):
                     return False, "ffprobe 讀不到長度，影片可能損毀"
                 return dur > 0, f"長度 {dur:.1f} 秒"
             return True, f"大小 {p.stat().st_size} bytes（沒有 ffprobe，未檢查長度）"
+        if kind == "gate":
+            return False, (f"這是自動優化任務的關卡，請等自動優化循環驗收，或執行 "
+                           f"python optimizer/optimizer.py run-once --task {task['id']}")
         if kind == "cmd":
             cmd = "|".join(args)  # 指令本身可能含 |
             r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=1800,
@@ -134,6 +138,10 @@ def main():
     if not task:
         raise SystemExit(f"[錯誤] 找不到任務 {a.task}")
     checks = task.get("checks", [])
+    if task.get("agent") == "optimizer":
+        print(f"{task['id']} 是自動優化任務：驗收由 optimizer 自動完成（改之前／改之後比較），不用 check.py。")
+        print(f"看結果：python optimizer/optimizer.py show {task['id']}")
+        sys.exit(2)
     if not checks:
         print(f"{task['id']} 沒有自動檢查項目。請主管用 board.py update {task['id']} --add-check 補上，或交給 QA 人工判讀。")
         sys.exit(2)

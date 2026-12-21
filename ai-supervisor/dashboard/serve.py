@@ -22,6 +22,48 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 import common  # noqa: E402
 
 DEMO = False
+OPT = HERE.parent / "optimizer"
+
+
+def optimizer_state():
+    """自動優化工程師的狀態：心跳、設定、專案與最近一次的原始數值。"""
+    if not OPT.exists():
+        return None
+    cfg = {}
+    try:
+        cfg = json.loads((OPT / "config.json").read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    hb = {}
+    try:
+        hb = json.loads((OPT / "state" / "heartbeat.json").read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    projects = []
+    for p in sorted((OPT / "projects").glob("*.json")):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except Exception as e:
+            projects.append({"name": p.stem, "error": f"設定檔格式錯誤：{e}"})
+            continue
+        base = {}
+        try:
+            base = json.loads((OPT / "state" / f"baseline_{p.stem}.json").read_text(encoding="utf-8"))
+        except Exception:
+            pass
+        projects.append({
+            "name": p.stem, "repo": d.get("repo", ""), "base_branch": d.get("base_branch", "main"),
+            "gates": [{"name": g.get("name"), "type": g.get("type", "pass"), "better": g.get("better", "lower")}
+                      for g in d.get("gates", [])],
+            "missions": [{"id": m.get("id"), "title": m.get("title")} for m in d.get("missions", [])],
+            "baseline": {"time": base.get("time"), "base": (base.get("base") or "")[:8],
+                         "values": {k: {"ok": v.get("ok"), "value": v.get("value")}
+                                    for k, v in (base.get("values") or {}).items()}},
+        })
+    return {"installed": (OPT / "config.json").exists(), "heartbeat": hb, "paused": (OPT / "PAUSE").exists(),
+            "config": {k: cfg.get(k) for k in ("active_hours", "weekend_all_day", "max_runs_per_day",
+                                               "interval_minutes", "max_attempts", "agent_timeout_minutes")},
+            "projects": projects}
 
 
 def build_state():
@@ -30,6 +72,7 @@ def build_state():
         import demo_data
         d = demo_data.build(common.this_week())
         tasks, goals, agents, runs, reports = d["tasks"], d["goals"], d["agents"], d["runs"], d["reports"]
+        optimizer = d.get("optimizer")
     else:
         tasks = common.load_tasks()["tasks"]
         goals = common.load_goals()["goals"]
@@ -43,6 +86,7 @@ def build_state():
                 if i < 3:
                     item["content"] = p.read_text(encoding="utf-8", errors="replace")
                 reports.append(item)
+        optimizer = optimizer_state()
     return {
         "generated": common.now_iso(),
         "demo": DEMO,
@@ -53,6 +97,7 @@ def build_state():
         "tasks": tasks,
         "runs": runs[-1500:],
         "reports": reports,
+        "optimizer": optimizer,
     }
 
 

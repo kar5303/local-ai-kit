@@ -18,6 +18,8 @@
 | `logs/reports/` | 主管的晨會、週報 | 主管 |
 | `knowledge/` | 使用者寫的風格、規範、自動化指令 | 只讀（使用者要求時才改） |
 | `outputs/<專員>/` | 各專員的產出 | 對應的專員 |
+| `optimizer/` | 自動優化工程師（24 小時循環程式、驗證關卡、給它的規則） | 只能透過 `optimizer/optimizer.py`；`optimizer/projects/*.json` 由 Sean 寫 |
+| `logs/optimizer/<任務>/` | 自動優化每次的任務說明、AI 輸出、驗證報告、patch | `optimizer.py` 自動寫入 |
 
 ## 每個任務一定要留紀錄（儀表板靠這個監控）
 開始時：
@@ -32,7 +34,7 @@ python tools/board.py log --task T-001 --agent ppt --event finish --summary "完
 ```
 python tools/board.py log --task T-001 --agent ppt --event fail --summary "缺 python-pptx 套件，無法產生 pptx"
 ```
-- `--agent` 填自己的代號：`supervisor`、`ppt`、`fea`、`video`、`qa`。
+- `--agent` 填自己的代號：`supervisor`、`ppt`、`fea`、`video`、`qa`。（`optimizer` 由程式自動記錄，其他 AI 不要用這個代號。）
 - 專員不可以自己把任務改成「完成」。完成只能由 `tools/check.py` 自動驗收或 QA 判定。
 
 ## 不破壞使用者的檔案

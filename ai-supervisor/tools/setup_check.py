@@ -75,5 +75,11 @@ except OSError:
 finally:
     s.close()
 
+print("\n=== 4. 自動優化工程師（optimizer/）===")
+subprocess.run([sys.executable, str(ROOT / "optimizer" / "optimizer.py"), "init"])
+g = shutil.which("git")
+line(True if g else False, "git（自動優化用）", g or "找不到 → 自動優化無法建立工作副本（請先安裝 Git for Windows）")
+
 print("\n" + ("全部必要項目 OK。" if ok_all else "有「缺少」的項目，對應的專員會無法完成任務，其他功能照常可用。"))
 print("下一步：雙擊 START_DASHBOARD.bat 開儀表板；在這個資料夾開 OpenCode，輸入 /週目標。")
+print("自動優化：照 docs/05-自動優化工程師.md 的「第一次設定」做。")

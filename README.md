@@ -6,6 +6,9 @@
 
 一個 AI 主管幫你管理多個 AI 專員（PPT 美化、分析自動化、FEA 說明影片、品質檢查）：拆任務、派工、自動驗收、追每週目標、給方向建議，並有圖形化監控儀表板。
 
+**新：自動優化工程師** → [`ai-supervisor/docs/05`](ai-supervisor/docs/05-自動優化工程師.md)
+下班後 24 小時循環改進你的程式；改得好不好由程式驗收（測試、指標「改之前 vs 改之後」、修改範圍），通過的修改放在 `auto/T-xxx` branch 等你合併。
+
 ![儀表板](ai-supervisor/docs/img/dashboard-light.png)
 
 開始：`git pull` → 雙擊 `ai-supervisor\SETUP.bat` → 看 [安裝與設定](ai-supervisor/docs/01-安裝與設定.md)。

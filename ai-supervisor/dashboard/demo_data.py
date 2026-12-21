@@ -18,6 +18,7 @@ def build(week):
         {"key": "fea", "name": "分析自動化", "role": "執行 ANSYS / PrePoMax 自動化並整理結果"},
         {"key": "video", "name": "影片製作", "role": "FEA 說明影片腳本與合成"},
         {"key": "qa", "name": "品質檢查", "role": "依完成標準驗收"},
+        {"key": "optimizer", "name": "自動優化", "role": "24 小時改程式，程式驗證通過才交件"},
     ]
     goals = [
         {"id": "G-001", "week": week, "title": "週報簡報自動美化上線", "why": "每週省下排版時間",
@@ -61,6 +62,61 @@ def build(week):
     ]
     tasks[1]["last_check"] = None
 
+    # ---- 自動優化工程師（範例）
+    def gate_res(scope, size, unit, cnt, tm, ok_all=True):
+        r = [{"check": "gate|修改範圍", "ok": scope[0], "detail": scope[1]},
+             {"check": "gate|修改量", "ok": True, "detail": size},
+             {"check": "gate|單元測試", "ok": unit, "detail": "通過：OK" if unit else "沒通過（回傳碼 1）：FAILED (failures=1)",
+              "before": "通過", "after": "通過" if unit else "沒通過"},
+             {"check": "gate|測試數量", "ok": cnt[2], "detail": cnt[3], "before": cnt[0], "after": cnt[1]},
+             {"check": "gate|執行時間(秒)", "ok": tm[2], "detail": tm[3], "before": tm[0], "after": tm[1]}]
+        return r
+
+    def opt_task(i, title, status, attempts, hrs, mission, results, branch=None, note=None):
+        t = task(i, title, "optimizer", None, status, "低", attempts=attempts, hrs=hrs)
+        t["checks"] = ["gate|修改範圍", "gate|修改量", "gate|單元測試", "gate|測試數量", "gate|執行時間(秒)"]
+        t["acceptance"] = ["單元測試：必須通過", "測試數量：越大越好，不可以變差", "執行時間(秒)：越小越好，不可以變差（容許 10% 誤差）"]
+        t["review"] = True
+        t["optimizer"] = {"project": "結果整理工具", "mission": mission, "branch": branch, "runs": []}
+        if results:
+            t["last_check"] = {"time": _t(now - timedelta(hours=hrs)), "passed": all(r["ok"] for r in results), "results": results}
+        if note:
+            t["notes"] = [{"time": _t(now - timedelta(hours=hrs)), "text": note}]
+        return t
+
+    tasks += [
+        opt_task(13, "讓結果整理工具跑得更快", "待驗收", 2, 5, "speed",
+                 gate_res((True, "改了 src/collect.py"), "1 個檔案、24 行（上限 5 個、200 行）", True,
+                          (42, 42, True, "42 → 42（不變）"), (8.31, 3.02, True, "8.31 → 3.02（改善 63.7%）")),
+                 branch="auto/T-013"),
+        opt_task(14, "補邊界情況的測試", "完成", 1, 20, "tests",
+                 gate_res((True, "改了 tests/test_collect.py"), "1 個檔案、31 行（上限 5 個、200 行）", True,
+                          (39, 42, True, "39 → 42（改善 7.7%）"), (8.4, 8.31, True, "8.4 → 8.31（改善 1.1%）"))),
+        opt_task(15, "Excel 匯出改用批次寫入", "退回", 1, 2, None,
+                 gate_res((True, "改了 src/export.py"), "1 個檔案、40 行（上限 5 個、200 行）", False,
+                          (42, 42, True, "42 → 42（不變）"), (3.02, 2.95, True, "3.02 → 2.95（改善 2.3%）"))),
+        opt_task(16, "清掉重複的單位換算程式", "進行中", 0, 0.3, "cleanup", None),
+    ]
+    optimizer = {
+        "installed": True, "paused": False,
+        "heartbeat": {"time": _t(now - timedelta(minutes=2)), "phase": "AI 修改中", "task": "T-016",
+                      "title": "清掉重複的單位換算程式", "project": "結果整理工具",
+                      "busy_until": _t(now + timedelta(minutes=48))},
+        "config": {"active_hours": "18:00-08:00", "weekend_all_day": True, "max_runs_per_day": 40,
+                   "interval_minutes": 15, "max_attempts": 3, "agent_timeout_minutes": 60},
+        "projects": [{"name": "結果整理工具", "repo": "D:\\code\\result-collector", "base_branch": "main",
+                      "gates": [{"name": "單元測試", "type": "pass", "better": "lower"},
+                                {"name": "測試數量", "type": "metric", "better": "higher"},
+                                {"name": "執行時間(秒)", "type": "metric", "better": "lower"}],
+                      "missions": [{"id": "speed", "title": "讓結果整理工具跑得更快"},
+                                   {"id": "tests", "title": "補邊界情況的測試"},
+                                   {"id": "cleanup", "title": "清掉重複的程式碼"}],
+                      "baseline": {"time": _t(now - timedelta(minutes=3)), "base": "a1b2c3d4",
+                                   "values": {"單元測試": {"ok": True, "value": None},
+                                              "測試數量": {"ok": True, "value": 42.0},
+                                              "執行時間(秒)": {"ok": True, "value": 3.02}}}}],
+    }
+
     runs = []
     keys = ["supervisor", "ppt", "fea", "video", "qa"]
     for day in range(13, 0, -1):
@@ -92,6 +148,21 @@ def build(week):
     ]
     for h, a, tk, ev, st, sm in today:
         runs.append({"time": _t(now - timedelta(hours=h)), "agent": a, "task": tk, "event": ev, "status": st, "summary": sm})
+    for day in range(6, -1, -1):  # 自動優化：每晚跑幾輪
+        base = (now - timedelta(days=day)).replace(hour=19, minute=0, second=0)
+        for k in range(rnd.randint(3, 7)):
+            ts = base + timedelta(minutes=55 * k)
+            if ts > now:
+                break
+            ok = rnd.random() > 0.45
+            tk = f"T-{rnd.choice([13, 14, 15]):03d}"
+            runs.append({"time": _t(ts), "agent": "optimizer", "task": tk, "event": "start", "status": "info", "summary": "第 1 次開始"})
+            runs.append({"time": _t(ts + timedelta(minutes=40)), "agent": "optimizer", "task": tk, "event": "check",
+                         "status": "ok" if ok else "fail", "summary": "自動驗證 5/5 通過" if ok else "自動驗證 3/5 通過：單元測試 沒通過"})
+    runs.append({"time": _t(now - timedelta(hours=5)), "agent": "optimizer", "task": "T-013", "event": "finish", "status": "ok",
+                 "summary": "通過 → branch auto/T-013（9f3e2a1）等你合併"})
+    runs.append({"time": _t(now - timedelta(minutes=18)), "agent": "optimizer", "task": "T-016", "event": "start", "status": "info",
+                 "summary": "[結果整理工具] 第 1 次：清掉重複的單位換算程式"})
     runs.sort(key=lambda r: r["time"])
 
     def pct(g):
@@ -122,4 +193,4 @@ def build(week):
 以上全部來自 board/tasks.json、board/goals.json、logs/runs.jsonl，沒有推測內容。
 """
     reports = [{"name": f"{now.date().isoformat()}_晨會（範例）.md", "mtime": now.timestamp(), "content": report}]
-    return {"agents": agents, "goals": goals, "tasks": tasks, "runs": runs, "reports": reports}
+    return {"agents": agents, "goals": goals, "tasks": tasks, "runs": runs, "reports": reports, "optimizer": optimizer}

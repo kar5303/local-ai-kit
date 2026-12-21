@@ -1,0 +1,27 @@
+{
+  "name": "my-tool",
+  "說明": "複製這個檔案到 optimizer/projects/<名稱>.json 再修改。檔名（不含 .json）就是專案名稱。",
+  "repo": "D:\\code\\my-tool",
+  "base_branch": "main",
+  "notes": "用 2～4 句話告訴 AI：這支程式做什麼、哪些行為絕對不能變。",
+  "context_files": ["README.md"],
+  "allowed_paths": ["src/"],
+  "protected_paths": ["tests/", "data/"],
+  "max_changed_files": 5,
+  "max_changed_lines": 200,
+  "ignore": ["output/*"],
+  "gates": [
+    {"name": "單元測試", "type": "pass", "run": "python -m pytest -q"},
+    {"name": "測試數量", "type": "metric", "run": "python -m pytest --collect-only -q", "measure": "regex:(\\d+) tests? collected",
+     "better": "higher", "rule": "not_worse"},
+    {"name": "執行時間(秒)", "type": "metric", "run": "python bench.py", "measure": "regex:TIME=([0-9.]+)",
+     "better": "lower", "rule": "not_worse", "tolerance_pct": 10, "repeat": 3}
+  ],
+  "missions": [
+    {"id": "speed", "title": "讓程式跑得更快", "priority": "低",
+     "prompt": "找出最慢的一個函式改快，行為不能變。", "goal_gate": "執行時間(秒)", "min_improve_pct": 5},
+    {"id": "tests", "title": "補測試", "priority": "低",
+     "prompt": "補 1～3 個沒測到的情況，只能新增測試。", "allow": ["tests/"], "protect": ["src/"],
+     "goal_gate": "測試數量", "min_improve_pct": 0}
+  ]
+}
